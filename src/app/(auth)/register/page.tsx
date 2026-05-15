@@ -16,13 +16,11 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault()
     setError('')
-    setSuccess('')
 
     if (password !== confirm) {
       setError('As senhas não coincidem.')
@@ -43,9 +41,8 @@ export default function RegisterPage() {
       return
     }
 
-    setSuccess('Conta criada! Verifique seu email para confirmar o cadastro.')
     setLoading(false)
-    setTimeout(() => router.push('/login'), 3000)
+    router.push('/login')
   }
 
   return (
@@ -98,11 +95,6 @@ export default function RegisterPage() {
           {error && (
             <p className="text-sm text-[#C0392B] bg-[#C0392B]/5 border border-[#C0392B]/20 rounded-md px-3 py-2">
               {error}
-            </p>
-          )}
-          {success && (
-            <p className="text-sm text-[#27AE60] bg-[#27AE60]/5 border border-[#27AE60]/20 rounded-md px-3 py-2">
-              {success}
             </p>
           )}
 

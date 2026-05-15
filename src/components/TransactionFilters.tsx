@@ -4,6 +4,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, MONTHS } from '@/lib/utils'
+import { readAllCustomCategories } from '@/hooks/useCustomCategories'
 import { FilterState } from '@/types'
 
 interface TransactionFiltersProps {
@@ -13,9 +14,16 @@ interface TransactionFiltersProps {
 
 const currentYear = new Date().getFullYear()
 const years = [currentYear - 2, currentYear - 1, currentYear, currentYear + 1]
-const allCategories = Array.from(new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES])).sort()
+
+function getAllCategories() {
+  const base = Array.from(new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES]))
+  const custom = readAllCustomCategories()
+  return Array.from(new Set([...base, ...custom])).sort()
+}
 
 export function TransactionFilters({ filters, onChange }: TransactionFiltersProps) {
+  const allCategories = getAllCategories()
+
   function set(key: keyof FilterState, value: string | number) {
     onChange({ ...filters, [key]: value })
   }

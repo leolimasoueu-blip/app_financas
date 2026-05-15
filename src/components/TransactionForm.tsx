@@ -11,8 +11,10 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
+import { Plus } from 'lucide-react'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/utils'
 import { Transaction, TransactionFormData, TransactionType } from '@/types'
+import { useCustomCategories } from '@/hooks/useCustomCategories'
 
 interface TransactionFormProps {
   open: boolean
@@ -21,18 +23,38 @@ interface TransactionFormProps {
   editing?: Transaction | null
 }
 
+function isoToBR(iso: string) {
+  if (!iso) return ''
+  const [y, m, d] = iso.split('-')
+  return `${d}/${m}/${y}`
+}
+
+function brToISO(br: string) {
+  const digits = br.replace(/\D/g, '')
+  if (digits.length < 8) return ''
+  return `${digits.slice(4, 8)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}`
+}
+
+const todayISO = new Date().toISOString().split('T')[0]
+
 const defaultForm: TransactionFormData = {
   type: 'expense',
   amount: '',
   category: '',
   description: '',
-  date: new Date().toISOString().split('T')[0],
+  date: todayISO,
 }
 
 export function TransactionForm({ open, onClose, onSaved, editing }: TransactionFormProps) {
   const [form, setForm] = useState<TransactionFormData>(defaultForm)
+  const [dateDisplay, setDateDisplay] = useState(isoToBR(todayISO))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [newCatOpen, setNewCatOpen] = useState(false)
+  const [newCatName, setNewCatName] = useState('')
+
+  const customIncome = useCustomCategories('income')
+  const customExpense = useCustomCategories('expense')
 
   useEffect(() => {
     if (editing) {
@@ -43,13 +65,34 @@ export function TransactionForm({ open, onClose, onSaved, editing }: Transaction
         description: editing.description || '',
         date: editing.date,
       })
+      setDateDisplay(isoToBR(editing.date))
     } else {
       setForm(defaultForm)
+      setDateDisplay(isoToBR(todayISO))
     }
     setError('')
   }, [editing, open])
 
-  const categories = form.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  function handleDateInput(raw: string) {
+    const digits = raw.replace(/\D/g, '').slice(0, 8)
+    let display = digits
+    if (digits.length > 4) display = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
+    else if (digits.length > 2) display = `${digits.slice(0, 2)}/${digits.slice(2)}`
+    setDateDisplay(display)
+    const iso = brToISO(display)
+    if (iso) set('date', iso)
+  }
+
+  const customHook = form.type === 'income' ? customIncome : customExpense
+  const baseCategories = form.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  const categories = [...baseCategories, ...customHook.custom]
+
+  function handleAddCategory() {
+    const added = customHook.add(newCatName)
+    if (added) set('category', added)
+    setNewCatName('')
+    setNewCatOpen(false)
+  }
 
   function set(key: keyof TransactionFormData, value: string) {
     setForm((prev) => {
@@ -99,6 +142,7 @@ export function TransactionForm({ open, onClose, onSaved, editing }: Transaction
   }
 
   return (
+    <>
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
@@ -145,7 +189,17 @@ export function TransactionForm({ open, onClose, onSaved, editing }: Transaction
           </div>
 
           <div className="space-y-2">
-            <Label>Categoria</Label>
+            <div className="flex items-center justify-between">
+              <Label>Categoria</Label>
+              <button
+                type="button"
+                onClick={() => { setNewCatName(''); setNewCatOpen(true) }}
+                className="flex items-center gap-1 text-xs text-[#1E3A5F] hover:underline"
+              >
+                <Plus className="h-3 w-3" />
+                Nova categoria
+              </button>
+            </div>
             <Select value={form.category} onValueChange={(v) => set('category', v)}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione..." />
@@ -162,9 +216,12 @@ export function TransactionForm({ open, onClose, onSaved, editing }: Transaction
             <Label htmlFor="date">Data</Label>
             <Input
               id="date"
-              type="date"
-              value={form.date}
-              onChange={(e) => set('date', e.target.value)}
+              type="text"
+              inputMode="numeric"
+              placeholder="DD/MM/AAAA"
+              value={dateDisplay}
+              onChange={(e) => handleDateInput(e.target.value)}
+              maxLength={10}
               required
             />
           </div>
@@ -201,5 +258,33 @@ export function TransactionForm({ open, onClose, onSaved, editing }: Transaction
         </form>
       </DialogContent>
     </Dialog>
+
+    <Dialog open={newCatOpen} onOpenChange={setNewCatOpen}>
+      <DialogContent className="sm:max-w-xs">
+        <DialogHeader>
+          <DialogTitle className="text-[#1E3A5F]">Nova categoria</DialogTitle>
+        </DialogHeader>
+        <div className="py-2">
+          <Input
+            placeholder="Nome da categoria"
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAddCategory()}
+            autoFocus
+          />
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => setNewCatOpen(false)}>Cancelar</Button>
+          <Button
+            onClick={handleAddCategory}
+            disabled={!newCatName.trim()}
+            className="bg-[#1E3A5F] hover:bg-[#1E3A5F]/90"
+          >
+            Adicionar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   )
 }
